@@ -2,8 +2,9 @@
 /* 示範模式：不連 Google，資料只存在這支手機的瀏覽器裡，數字都是假的。 */
 (function () {
   const KEY = 'demoData';
-  const cats = ['飲食-外食', '飲食-超商食材', '交通-機車', '交通-大眾運輸', '工作-書籍', '工作-訂閱軟體', '工作-器材', '健康-保健',
-    '健康-保險', '人情-請客聚餐', '人情-禮物', '人情-家人', '其他-電信', '其他-服飾', '其他-娛樂', '其他-捐款', '其他-旅行', '其他'];
+  const cats = ['飲食-外食', '飲食-買菜', '交通-機車', '交通-大眾運輸', '住-房貸', '工作-課程', '工作-訂閱軟體', '工作-器材',
+    '健康-保健', '健康-保險', '健康-運動課', '人情-請客聚餐', '人情-禮物', '人情-紅包', '其他-書籍', '其他-電信', '其他-服飾',
+    '其他-娛樂', '其他-捐款', '其他-稅金', '其他-旅行', '其他'];
   const incs = ['薪資', '獎金', '股息', '紅包', '自媒體', '其他收入'];
   const ym = new Date().toISOString().slice(0, 7);
   const seed = () => ({
@@ -12,7 +13,7 @@
       { id: 'd2', date: ym + '-03', type: '支出', category: '工作-訂閱軟體', amount: 630, note: 'Claude 訂閱', media: false, fund: '' },
       { id: 'd3', date: ym + '-05', type: '收入', category: '薪資', amount: 61000, note: '薪水', media: false, fund: '' },
       { id: 'd4', date: ym + '-05', type: '收入', category: '自媒體', amount: 12000, note: '示範業配', media: true, fund: '' },
-      { id: 'd5', date: ym + '-06', type: '支出', category: '工作-書籍', amount: 350, note: '示範書', media: false, fund: '學習' },
+      { id: 'd5', date: ym + '-06', type: '支出', category: '其他-書籍', amount: 350, note: '示範書', media: false, fund: '學習' },
     ],
     snaps: {},
     fixed: [
@@ -22,7 +23,11 @@
   });
   const load = () => JSON.parse(localStorage.getItem(KEY) || 'null') || seed();
   const save = d => localStorage.setItem(KEY, JSON.stringify(d));
-  const accounts = [['中信1', '現金'], ['將來銀行', '現金'], ['富邦交割戶', '投資'], ['股票市值', '投資'], ['中信儲蓄險', '保險']];
+  const accounts = [['現金', '現金'], ['台幣活存(中信1)', '現金'], ['台幣活存(中信2)', '現金'], ['將來銀行', '現金'],
+    ['台灣銀行', '現金'], ['台幣活存(玉山)', '現金'], ['台幣活存(郵局)', '現金'], ['台幣定存(玉山)', '現金'], ['日幣', '現金'],
+    ['台幣活存(富邦-股票)', '投資'], ['股票', '投資'], ['儲蓄險(中信)', '保險'],
+    ['ichannels(未請款金額)', '待請款'], ['聯盟網(未請款金額)', '待請款'], ['蝦皮(未請款金額)', '待請款'], ['珍珠奶茶', '待請款'],
+    ['GoogleAD(未請款金額)', '待請款'], ['讀冊', '待請款'], ['借貸', '其他']];
 
   function month(d, m) {
     const es = d.entries.filter(e => e.date.slice(0, 7) === m);

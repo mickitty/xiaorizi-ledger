@@ -57,11 +57,30 @@ main { padding: 4px 14px 24px; max-width: 560px; margin: 0 auto; }
 .seg button { border: 0; background: transparent; padding: 9px; border-radius: 10px; font-size: 15px; color: var(--quiet); }
 .seg button.on { background: #fff; color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
 
-.amount {
-  width: 100%; border: 0; background: transparent; text-align: right;
-  font-size: 40px; font-weight: 700; color: var(--ink); padding: 8px 4px; outline: none;
+.amount-disp { text-align: right; padding: 6px 4px 2px; min-height: 70px; }
+.amount-disp .expr { font-size: 14px; color: var(--quiet); min-height: 20px; word-break: break-all; }
+.amount { font-size: 40px; font-weight: 700; color: var(--ink); line-height: 1.15; font-variant-numeric: tabular-nums; }
+.amount.in { color: var(--in); }
+
+.keypad {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px;
+  background: var(--card); border-radius: var(--radius); padding: 10px; margin: 10px 0;
+  box-shadow: 0 1px 2px rgba(60,50,30,.06);
 }
-.amount::placeholder { color: #cfc7bb; }
+.kp-disp {
+  grid-column: span 4; display: flex; justify-content: space-between; align-items: baseline; gap: 10px;
+  padding: 2px 6px 4px; font-variant-numeric: tabular-nums;
+}
+.kp-disp #kpCat { font-size: 14px; color: var(--accent); white-space: nowrap; }
+.kp-disp #kpCat.none { color: var(--warn); }
+.kp-disp #kpAmt { font-size: 22px; font-weight: 700; text-align: right; word-break: break-all; }
+.keypad button {
+  border: 0; background: #f3efe8; border-radius: 11px; height: 50px;
+  font-size: 22px; color: var(--ink); font-variant-numeric: tabular-nums;
+}
+.keypad button:active { background: #e4ddd2; }
+.keypad button.op { background: #e6efe9; color: var(--accent); font-size: 21px; }
+.keypad button.save { grid-column: span 2; background: var(--accent); color: #fff; font-size: 18px; font-weight: 600; }
 
 .cat-row { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; }
 .group-label { font-size: 12px; color: var(--quiet); width: 30px; flex: none; padding-top: 7px; }

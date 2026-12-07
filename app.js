@@ -19,7 +19,7 @@ const store = {
   get cache() { return JSON.parse(localStorage.getItem('cache') || '{}'); },
   set cache(v) { localStorage.setItem('cache', JSON.stringify(v)); },
 };
-const state = { type: '支出', category: '', media: false, fund: '', editing: null, monthYm: null, closeYm: null };
+const state = { type: '支出', category: '', media: false, fund: '', editing: null, monthYm: null, closeYm: null, expr: '' };
 
 async function api(action, payload = {}) {
   const { url, token } = store.cfg;
@@ -85,15 +85,22 @@ async function viewAdd(root) {
   root.innerHTML = `
     <div class="card">
       <div class="seg" id="typeSeg"><button data-t="支出">支出</button><button data-t="收入">收入</button></div>
-      <input id="amt" class="amount" inputmode="decimal" placeholder="0" autocomplete="off">
+      <div class="amount-disp"><div class="expr" id="expr"></div><div class="amount" id="amt">0</div></div>
       <div id="cats"></div>
     </div>
     <div class="card">
+      <div class="field"><label>項目</label><input id="note" placeholder="例：全聯、午餐" autocomplete="off"></div>
       <div class="field"><label>日期</label><input type="date" id="date"></div>
-      <div class="field"><label>備註</label><input id="note" placeholder="例：全聯、午餐" autocomplete="off"></div>
       <div class="field"><label>標記</label><div class="chips" id="flags"></div></div>
     </div>
-    <button class="btn" id="save">記一筆</button>
+    <div class="keypad" id="keypad">
+      <div class="kp-disp"><span id="kpCat"></span><span id="kpAmt">0</span></div>
+      <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button data-k="/" class="op">÷</button>
+      <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button data-k="*" class="op">×</button>
+      <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button data-k="-" class="op">−</button>
+      <button data-k="0">0</button><button data-k=".">.</button><button data-k="back" class="op">⌫</button><button data-k="+" class="op">＋</button>
+      <button data-k="C" class="op">C</button><button data-k="=" class="op">＝</button><button id="save" class="save">記一筆</button>
+    </div>
     <button class="link" id="cancelEdit" hidden>取消修改</button>
     <div id="due"></div>
     <div class="card"><h2>最近紀錄</h2><div class="list" id="recent"><div class="empty">讀取中…</div></div></div>`;
@@ -102,6 +109,9 @@ async function viewAdd(root) {
     drawType(); drawCats(init); drawFlags(init); drawRecent(init); drawDue(init);
   };
   if (cached) draw(cached);
+  state.expr = state.expr || '';
+  drawAmount();
+  $('#keypad').onclick = e => { const k = e.target.dataset.k; if (k) pressKey(k); };
   $('#typeSeg').onclick = e => { const t = e.target.dataset.t; if (!t) return; state.type = t; state.category = ''; draw(store.cache.init || cached || { categories: [] }); };
   $('#save').onclick = saveEntry;
   $('#cancelEdit').onclick = () => { resetForm(); };
@@ -114,6 +124,69 @@ function drawType() {
   $('#amt').classList.toggle('in', state.type === '收入');
 }
 
+// ---------- 計算機 ----------
+const OPS = '+-*/';
+const SHOW = s => s.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−').replace(/\+/g, '＋');
+
+/** 計算 "120+85*2" 這類算式（先乘除後加減）。算不出來回傳 null。 */
+function calc(s) {
+  const t = s.match(/\d+\.?\d*|\.\d+|[-+*/]/g);
+  if (!t || t.join('') !== s) return null;
+  const nums = [], ops = [];
+  let expectNum = true;
+  for (const x of t) {
+    if (expectNum) { if (OPS.includes(x)) return null; nums.push(parseFloat(x)); expectNum = false; }
+    else { ops.push(x); expectNum = true; }
+  }
+  if (expectNum) ops.pop();
+  // 先乘除
+  const n2 = [nums[0]], o2 = [];
+  ops.forEach((o, i) => {
+    const v = nums[i + 1];
+    if (v === undefined) return;
+    if (o === '*') n2.push(n2.pop() * v);
+    else if (o === '/') n2.push(v === 0 ? NaN : n2.pop() / v);
+    else { o2.push(o); n2.push(v); }
+  });
+  let r = n2[0];
+  o2.forEach((o, i) => { r = o === '+' ? r + n2[i + 1] : r - n2[i + 1]; });
+  return isFinite(r) ? Math.round(r * 100) / 100 : null;
+}
+
+function drawAmount() {
+  const e = state.expr || '';
+  const hasOp = /[-+*/]/.test(e.slice(1));
+  const v = calc(e.replace(/[-+*/]$/, ''));
+  const fmt = v === null ? '—' : v.toLocaleString('zh-TW', { maximumFractionDigits: 2 }) + (!hasOp && e.endsWith('.') ? '.' : '');
+  $('#amt').textContent = e ? fmt : '0';
+  $('#kpAmt').textContent = (hasOp ? SHOW(e) + ' = ' : '') + (e ? fmt : '0');
+  $('#kpCat').textContent = state.category ? state.category.split('-').pop() : '未選分類';
+  $('#kpCat').classList.toggle('none', !state.category);
+  $('#expr').textContent = hasOp ? SHOW(e) : '';
+}
+
+function pressKey(k) {
+  let e = state.expr || '';
+  const fresh = state.justEq; state.justEq = false;
+  if (fresh && (k === '.' || /\d/.test(k))) e = '';
+  if (k === 'C') e = '';
+  else if (k === 'back') e = e.slice(0, -1);
+  else if (k === '=') { const v = calc(e.replace(/[-+*/]$/, '')); e = v === null ? '' : String(v); state.justEq = true; }
+  else if (OPS.includes(k)) {
+    if (!e) return;
+    e = OPS.includes(e.slice(-1)) ? e.slice(0, -1) + k : e + k;
+  } else if (k === '.') {
+    const last = e.split(/[-+*/]/).pop();
+    if (last.includes('.')) return;
+    e += last ? '.' : '0.';
+  } else {
+    if (e.length > 30) return;
+    e += k;
+  }
+  state.expr = e;
+  drawAmount();
+}
+
 function drawCats(init) {
   const cats = (init.categories || []).filter(c => c.type === state.type).sort((a, b) => a.order - b.order);
   const groups = {};
@@ -121,7 +194,7 @@ function drawCats(init) {
   $('#cats').innerHTML = Object.keys(groups).map(g => `<div class="cat-row">
     <div class="group-label">${esc(g)}</div>
     <div class="chips">${groups[g].map(n => `<button class="chip ${n === state.category ? 'on' : ''}" data-c="${esc(n)}">${esc(n.includes('-') ? n.split('-').slice(1).join('-') : n)}</button>`).join('')}</div></div>`).join('');
-  $('#cats').onclick = e => { const c = e.target.dataset.c; if (!c) return; state.category = c; drawCats(init); };
+  $('#cats').onclick = e => { const c = e.target.dataset.c; if (!c) return; state.category = c; drawCats(init); drawAmount(); };
 }
 
 function drawFlags(init) {
@@ -179,13 +252,13 @@ function drawDue(init) {
 }
 
 function resetForm() {
-  state.editing = null; state.category = ''; state.media = false; state.fund = '';
+  state.editing = null; state.category = ''; state.media = false; state.fund = ''; state.expr = '';
   route();
 }
 
 async function saveEntry() {
-  const amount = Number(String($('#amt').value).replace(/,/g, ''));
-  if (!amount) return toast('請輸入金額');
+  const amount = calc((state.expr || '').replace(/[-+*/]$/, ''));
+  if (!amount || amount < 0) return toast('請輸入金額');
   if (!state.category) return toast('請選分類');
   const entry = { id: state.editing || uuid(), date: $('#date').value || todayStr(), type: state.type, category: state.category,
     amount, note: $('#note').value.trim(), media: state.media, fund: state.fund };
@@ -196,7 +269,7 @@ async function saveEntry() {
   }
   store.queue = store.queue.concat([entry]);
   setSync();
-  $('#amt').value = ''; $('#note').value = ''; state.media = false; state.fund = '';
+  state.expr = ''; drawAmount(); $('#note').value = ''; state.media = false; state.fund = '';
   const init = store.cache.init || { categories: [], recent: [] };
   drawFlags(init); drawRecent(init);
   toast(`已記 ${entry.category} ${money(amount)}`);
@@ -211,7 +284,7 @@ function openEntry(en) {
     $('#mEdit', m).onclick = () => {
       closeModal();
       state.editing = en.id; state.type = en.type; state.category = en.category; state.media = en.media; state.fund = en.fund;
-      $('#amt').value = en.amount; $('#date').value = en.date; $('#note').value = en.note || '';
+      state.expr = String(en.amount); drawAmount(); $('#date').value = en.date; $('#note').value = en.note || '';
       const init = store.cache.init; drawType(); drawCats(init); drawFlags(init);
       $('#save').textContent = '儲存修改'; $('#cancelEdit').hidden = false; window.scrollTo(0, 0);
     };
