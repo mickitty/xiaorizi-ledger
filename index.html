@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#f6f3ee">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="小日子記帳">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<title>小日子記帳</title>
+</head>
+<body>
+<header class="top">
+  <h1 id="title">記一筆</h1>
+  <span id="sync" class="sync" hidden></span>
+</header>
+<main id="view"></main>
+<nav class="tabs">
+  <a href="#add" data-tab="add"><span class="ic">＋</span>記一筆</a>
+  <a href="#month" data-tab="month"><span class="ic">◔</span>本月</a>
+  <a href="#close" data-tab="close"><span class="ic">▤</span>結算</a>
+  <a href="#funds" data-tab="funds"><span class="ic">◎</span>專款</a>
+  <a href="#media" data-tab="media"><span class="ic">✎</span>自媒體</a>
+  <a href="#more" data-tab="more"><span class="ic">⋯</span>更多</a>
+</nav>
+<div id="toast" class="toast" hidden></div>
+<script src="mock.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
