@@ -2,8 +2,8 @@
 /* 示範模式：不連 Google，資料只存在這支手機的瀏覽器裡，數字都是假的。 */
 (function () {
   const KEY = 'demoData';
-  const cats = ['飲食-外食', '飲食-買菜', '交通-機車', '交通-大眾運輸', '住-房貸', '工作-課程', '工作-訂閱軟體', '工作-器材',
-    '健康-保健', '健康-保險', '健康-運動課', '人情-請客聚餐', '人情-禮物', '人情-紅包', '其他-書籍', '其他-服飾',
+  const cats = ['飲食-外食', '飲食-買菜', '交通-機車', '交通-大眾運輸', '住-房貸', '工作-訂閱軟體', '工作-器材',
+    '健康-保健', '健康-保險', '健康-運動課', '人情-請客聚餐', '人情-禮物', '人情-紅包', '其他-學習', '其他-服飾',
     '其他-娛樂', '其他-捐款', '其他-稅金', '其他-電信', '其他-旅行', '其他'];
   const incs = ['薪資', '獎金', '股息', '紅包', '自媒體', '其他收入'];
   const ym = new Date().toISOString().slice(0, 7);
@@ -13,7 +13,7 @@
       { id: 'd2', date: ym + '-03', type: '支出', category: '工作-訂閱軟體', amount: 630, note: 'Claude 訂閱', media: false, fund: '' },
       { id: 'd3', date: ym + '-05', type: '收入', category: '薪資', amount: 61000, note: '薪水', media: false, fund: '' },
       { id: 'd4', date: ym + '-05', type: '收入', category: '自媒體', amount: 12000, note: '示範業配', media: true, fund: '' },
-      { id: 'd5', date: ym + '-06', type: '支出', category: '其他-書籍', amount: 350, note: '示範書', media: false, fund: '學習' },
+      { id: 'd5', date: ym + '-06', type: '支出', category: '其他-學習', amount: 350, note: '示範書', media: false, fund: '學習' },
     ],
     snaps: {},
     fixed: [
@@ -68,7 +68,11 @@
       case 'closeGet': {
         const cur = d.snaps[p.ym] || null;
         return { ym: p.ym, prevYm: '', accounts: accounts.map(([n, g]) => ({ name: n, group: g, value: cur ? cur[n] ?? null : null, prev: 1000 })),
-          transfer: 25000, saved: !!cur, netWorth: cur ? { financial: Object.values(cur).reduce((s, x) => s + x, 0), total: null, bAsset: 1203300 } : null };
+          transfer: 25000, saved: !!cur, netWorth: cur ? { financial: Object.values(cur).reduce((s, x) => s + x, 0), total: null, bAsset: 1203300 } : null,
+          summary: cur ? { financialChange: 32000, cashChange: -8000, investGain: 15000, spend: 31270, income: 73000, savingRate: .57 } : null,
+          history: [['2026-01', 3034649], ['2026-02', 3277415], ['2026-03', 3298393], ['2026-04', 3510008], ['2026-05', 3745433], ['2026-06', 4020502],
+            ['2026-07', 4120612], ['2026-08', 4068315], ['2026-10', 4520478]].concat(cur ? [[p.ym, 4534478]] : [])
+            .map(([ym, f]) => ({ ym, financial: f, total: null })) };
       }
       case 'closeSave': d.snaps[p.ym] = p.values; save(d); return window.mockApi('closeGet', { ym: p.ym });
       case 'fixedList': return d.fixed;

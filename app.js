@@ -62,15 +62,12 @@ async function loadInit(force) {
 
 // ---------- 路由 ----------
 const VIEWS = { add: viewAdd, month: viewMonth, close: viewClose, funds: viewFunds, media: viewMedia, more: viewMore, setup: viewSetup };
-const TITLES = { add: '記一筆', month: '本月', close: '月初結算', funds: '專款', media: '自媒體', more: '更多', setup: '設定' };
 
 function route() {
   let name = location.hash.slice(1) || 'add';
   if (!store.cfg.url && name !== 'setup') name = 'setup';
   if (!VIEWS[name]) name = 'add';
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name));
-  $('#title').textContent = TITLES[name];
-  $('.top').classList.toggle('bare', name === 'add');
   $('.tabs').style.display = name === 'setup' && !store.cfg.url ? 'none' : '';
   $('#view').innerHTML = '';
   VIEWS[name]($('#view')).catch(err => {
@@ -249,6 +246,26 @@ function drawDue(init) {
   };
 }
 
+const COIN = `<svg viewBox="0 0 80 80" aria-hidden="true">
+  <path d="M40 6 C60 5 75 20 74 41 C73 61 58 75 39 74 C19 73 6 59 6 40 C7 20 21 7 40 6 Z" fill="#F5DF8A" stroke="#4A4A4A" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M40 15 C55 15 65 26 64 41 C63 55 53 65 39 64" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+  <path d="M40 56 C30 49 23 43 24 35 C25 29 32 27 36 31 L40 35 L44 31 C48 27 55 29 56 35 C57 43 50 49 40 56 Z" fill="#EE7A68" stroke="#4A4A4A" stroke-width="2" stroke-linejoin="round"/>
+</svg>`;
+
+/** 記一筆之後跳出的小卡：錢錢愛你。 */
+function loveNote(entry) {
+  document.querySelectorAll('.love-back').forEach(x => x.remove());
+  const el = document.createElement('div');
+  el.className = 'love-back';
+  const what = entry.category.includes('-') ? entry.category.split('-').pop() : entry.category;
+  el.innerHTML = `<div class="love">${COIN}<p>錢錢愛你，<br>它正在<span class="hl">照顧你的生活</span></p>
+    <small>${esc(entry.note || what)}　${entry.type === '收入' ? '+' : ''}${money(entry.amount)}</small></div>`;
+  document.body.appendChild(el);
+  const close = () => { if (!el.isConnected) return; el.classList.add('out'); setTimeout(() => el.remove(), 350); };
+  el.onclick = close;
+  setTimeout(close, 2000);
+}
+
 function resetForm() {
   state.editing = null; state.category = ''; state.media = false; state.fund = ''; state.expr = '';
   route();
@@ -270,7 +287,7 @@ async function saveEntry() {
   state.expr = ''; drawAmount(); $('#note').value = ''; state.media = false; state.fund = '';
   const init = store.cache.init || { categories: [], recent: [] };
   drawFlags(init); drawRecent(init);
-  toast(`已記 ${entry.category} ${money(amount)}`);
+  loveNote(entry);
   await flushQueue();
   try { const fresh = await loadInit(true); drawRecent(fresh); } catch (e) { /* 離線 */ }
 }
@@ -339,11 +356,86 @@ async function viewClose(root) {
   drawClose(d);
 }
 
+const signed = n => n === null || n === undefined ? '—' : (n > 0 ? '+' : n < 0 ? '−' : '') + money(Math.abs(n));
+
+function closeSummaryHtml(d) {
+  const s = d.summary, nw = d.netWorth;
+  if (!s || !nw) return '';
+  const st = (k, v, cls = '') => `<div class="stat"><div class="k">${k}</div><div class="v ${cls}">${v}</div></div>`;
+  const tone = n => n > 0 ? 'in' : n < 0 ? 'out' : '';
+  return `<div class="card"><h2>${Number(d.ym.slice(5, 7))} 月結算結果</h2>
+    <div class="muted">金融資產</div><div class="big">${money(nw.financial)}</div>
+    <div class="muted small">比上個月 ${signed(s.financialChange)}・含房產淨資產 ${nw.total === null ? '（需先設定 A 房剩餘本金）' : money(nw.total)}</div>
+    <div class="sumgrid">
+      ${st('現金變化', signed(s.cashChange), tone(s.cashChange))}
+      ${st('投資損益（扣掉轉入）', signed(s.investGain), tone(s.investGain))}
+      ${st('當月真實花費', money(s.spend))}
+      ${st('儲蓄率', pct(s.savingRate))}
+    </div></div>`;
+}
+
+/** 資產走勢：一條線（金融資產），點一下或滑過看數字。 */
+function trendHtml(hist, curYm) {
+  if (!hist || hist.length < 2) return '';
+  const mIdx = ym => Number(ym.slice(0, 4)) * 12 + Number(ym.slice(5, 7)) - 1;
+  const W = 340, H = 168, L = 40, R = 14, T = 26, B = 24;
+  const x0 = mIdx(hist[0].ym), x1 = mIdx(hist[hist.length - 1].ym);
+  const vals = hist.map(h => h.financial);
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const step = [10000, 50000, 100000, 200000, 500000, 1000000, 2000000].find(st => (hi - lo) / st <= 4) || 5000000;
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step; if (hi === lo) hi = lo + step;
+  const X = ym => L + (W - L - R) * (x1 === x0 ? .5 : (mIdx(ym) - x0) / (x1 - x0));
+  const Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const wan = v => (v / 10000).toLocaleString('zh-TW', { maximumFractionDigits: 0 }) + '萬';
+  let grid = '';
+  for (let v = lo; v <= hi + 1; v += step)
+    grid += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#ECE6DC" stroke-width="1" stroke-dasharray="3 4"/>
+      <text x="${L - 6}" y="${Y(v) + 4}" text-anchor="end" font-size="10" fill="#8A8580">${wan(v)}</text>`;
+  const every = hist.length > 12 ? 3 : hist.length > 7 ? 2 : 1;
+  const xl = hist.map((h, i) => (i % every && i !== hist.length - 1) ? '' :
+    `<text x="${X(h.ym)}" y="${H - 6}" text-anchor="middle" font-size="10" fill="#8A8580">${Number(h.ym.slice(5, 7)) === 1 || i === 0 ? h.ym.slice(2, 4) + '/' : ''}${Number(h.ym.slice(5, 7))}月</text>`).join('');
+  const pts = hist.map(h => [X(h.ym), Y(h.financial)]);
+  const line = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const area = `${line} L${pts[pts.length - 1][0].toFixed(1)} ${H - B} L${pts[0][0].toFixed(1)} ${H - B} Z`;
+  const last = hist[hist.length - 1];
+  const dots = hist.map((h, i) => `<circle cx="${pts[i][0]}" cy="${pts[i][1]}" r="${h.ym === curYm ? 5 : 4}" fill="${h.ym === curYm ? '#F5DF8A' : '#5E9BC8'}" stroke="${h.ym === curYm ? '#4A4A4A' : '#fff'}" stroke-width="${h.ym === curYm ? 1.5 : 2}"/>`).join('');
+  return `<div class="card"><h2>資產走勢</h2><div class="muted small">金融資產（各帳戶加總），單位：萬</div>
+    <div class="trend" id="trend" data-pts='${JSON.stringify(hist.map((h, i) => [pts[i][0], pts[i][1], h.ym, h.financial]))}'>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="金融資產走勢，最新 ${money(last.financial)}">
+        ${grid}${xl}
+        <path d="${area}" fill="#EEF6FA"/>
+        <path d="${line}" fill="none" stroke="#5E9BC8" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+        <line id="tLine" y1="${T - 4}" y2="${H - B}" stroke="#4A4A4A" stroke-width="1" stroke-dasharray="2 3" visibility="hidden"/>
+        ${dots}
+        <text x="${pts[pts.length - 1][0]}" y="${pts[pts.length - 1][1] - 10}" text-anchor="end" font-size="11" fill="#4A4A4A">${wan(last.financial)}</text>
+      </svg><div class="tip" id="tTip" hidden></div></div>
+    <table class="mini" style="margin-top:8px"><tr><th>月份</th><th>金融資產</th><th>變化</th></tr>
+      ${hist.slice().reverse().slice(0, 6).map((h, i, a) => `<tr><td>${h.ym.replace('-', '/')}</td><td>${money(h.financial)}</td><td>${a[i + 1] ? signed(h.financial - a[i + 1].financial) : ''}</td></tr>`).join('')}
+    </table></div>`;
+}
+
+function bindTrend() {
+  const box = $('#trend'); if (!box) return;
+  const pts = JSON.parse(box.dataset.pts), svg = box.querySelector('svg'), tip = $('#tTip'), ln = $('#tLine');
+  const show = ev => {
+    const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * 340 / r.width;
+    const p = pts.reduce((a, b) => Math.abs(b[0] - sx) < Math.abs(a[0] - sx) ? b : a);
+    ln.setAttribute('x1', p[0]); ln.setAttribute('x2', p[0]); ln.setAttribute('visibility', 'visible');
+    tip.hidden = false; tip.textContent = `${p[2].replace('-', '/')}　${money(p[3])}`;
+    const px = p[0] * r.width / 340;
+    tip.style.left = Math.min(Math.max(px, 60), r.width - 60) + 'px';
+  };
+  svg.addEventListener('pointermove', show); svg.addEventListener('pointerdown', show);
+  svg.addEventListener('pointerleave', () => { tip.hidden = true; ln.setAttribute('visibility', 'hidden'); });
+}
+
 function drawClose(d) {
   const groups = {};
   d.accounts.forEach(a => (groups[a.group] = groups[a.group] || []).push(a));
-  const nw = d.netWorth;
+  const nw = d.saved ? null : d.netWorth;
   $('#cBody').innerHTML = `
+    ${closeSummaryHtml(d)}
+    ${trendHtml(d.history, d.ym)}
     ${nw ? `<div class="card"><div class="muted">金融資產</div><div class="big">${money(nw.financial)}</div>
       <div class="muted small">含房產淨資產 ${nw.total === null ? '（需先設定 A 房剩餘本金）' : money(nw.total)}・B 房出資 ${money(nw.bAsset)}</div></div>` : ''}
     ${Object.keys(groups).map(g => `<div class="card"><h2>${esc(g)}</h2>${groups[g].map(a => `
@@ -353,12 +445,13 @@ function drawClose(d) {
       <input inputmode="decimal" id="cTransfer" value="${d.transfer}"></div></div>
     <button class="btn" id="cSave">${d.saved ? '更新' : '儲存'}結算</button>
     <p class="muted small">欄位預先帶入上次的數字，只改有變動的就好。</p>`;
+  bindTrend();
   $('#cBody').querySelectorAll('input[data-a]').forEach(i => i.addEventListener('focus', () => i.select()));
   $('#cSave').onclick = async () => {
     const values = {};
     $('#cBody').querySelectorAll('input[data-a]').forEach(i => { if (i.value !== '') values[i.dataset.a] = Number(i.value.replace(/,/g, '')); });
     $('#cSave').disabled = true;
-    try { const r = await api('closeSave', { ym: d.ym, values, transfer: Number($('#cTransfer').value || 0) }); toast('已儲存'); drawClose(r); }
+    try { const r = await api('closeSave', { ym: d.ym, values, transfer: Number($('#cTransfer').value || 0) }); toast('已儲存'); drawClose(r); window.scrollTo({ top: 0, behavior: 'smooth' }); }
     catch (e) { toast(e.message); $('#cSave').disabled = false; }
   };
 }

@@ -1,5 +1,5 @@
 /* 離線快取：App 畫面先存在手機裡，打開不用等網路。資料呼叫不快取。 */
-const CACHE = 'xrz-v3';
+const CACHE = 'xrz-v4';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'mock.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
@@ -12,7 +12,14 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   const url = new URL(e.request.url);
-  if (e.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (e.request.method !== 'GET') return;
+  // 字型（Google Fonts）存起來，離線也有手繪風字體
+  if (/fonts\.(googleapis|gstatic)\.com$/.test(url.hostname)) {
+    e.respondWith(caches.open(CACHE).then(async c => (await c.match(e.request)) ||
+      fetch(e.request).then(r => { if (r.ok || r.type === 'opaque') c.put(e.request, r.clone()); return r; })));
+    return;
+  }
+  if (url.origin !== location.origin) return;
   // 先用快取，同時在背景更新
   e.respondWith(caches.open(CACHE).then(async c => {
     const hit = await c.match(e.request, { ignoreSearch: true });
