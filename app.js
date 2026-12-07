@@ -70,6 +70,7 @@ function route() {
   if (!VIEWS[name]) name = 'add';
   document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name));
   $('#title').textContent = TITLES[name];
+  $('.top').classList.toggle('bare', name === 'add');
   $('.tabs').style.display = name === 'setup' && !store.cfg.url ? 'none' : '';
   $('#view').innerHTML = '';
   VIEWS[name]($('#view')).catch(err => {
@@ -85,7 +86,6 @@ async function viewAdd(root) {
   root.innerHTML = `
     <div class="card">
       <div class="seg" id="typeSeg"><button data-t="支出">支出</button><button data-t="收入">收入</button></div>
-      <div class="amount-disp"><div class="expr" id="expr"></div><div class="amount" id="amt">0</div></div>
       <div id="cats"></div>
     </div>
     <div class="card">
@@ -121,7 +121,7 @@ async function viewAdd(root) {
 
 function drawType() {
   document.querySelectorAll('#typeSeg button').forEach(b => b.classList.toggle('on', b.dataset.t === state.type));
-  $('#amt').classList.toggle('in', state.type === '收入');
+  $('#kpAmt').classList.toggle('in', state.type === '收入');
 }
 
 // ---------- 計算機 ----------
@@ -158,11 +158,9 @@ function drawAmount() {
   const hasOp = /[-+*/]/.test(e.slice(1));
   const v = calc(e.replace(/[-+*/]$/, ''));
   const fmt = v === null ? '—' : v.toLocaleString('zh-TW', { maximumFractionDigits: 2 }) + (!hasOp && e.endsWith('.') ? '.' : '');
-  $('#amt').textContent = e ? fmt : '0';
   $('#kpAmt').textContent = (hasOp ? SHOW(e) + ' = ' : '') + (e ? fmt : '0');
   $('#kpCat').textContent = state.category ? state.category.split('-').pop() : '未選分類';
   $('#kpCat').classList.toggle('none', !state.category);
-  $('#expr').textContent = hasOp ? SHOW(e) : '';
 }
 
 function pressKey(k) {
@@ -192,7 +190,7 @@ function drawCats(init) {
   const groups = {};
   cats.forEach(c => { const g = c.name.includes('-') ? c.name.split('-')[0] : (state.type === '收入' ? '收入' : '其他'); (groups[g] = groups[g] || []).push(c.name); });
   $('#cats').innerHTML = Object.keys(groups).map(g => `<div class="cat-row">
-    <div class="group-label">${esc(g)}</div>
+    <span class="group-label">${esc(g)}</span>
     <div class="chips">${groups[g].map(n => `<button class="chip ${n === state.category ? 'on' : ''}" data-c="${esc(n)}">${esc(n.includes('-') ? n.split('-').slice(1).join('-') : n)}</button>`).join('')}</div></div>`).join('');
   $('#cats').onclick = e => { const c = e.target.dataset.c; if (!c) return; state.category = c; drawCats(init); drawAmount(); };
 }

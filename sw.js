@@ -1,5 +1,5 @@
 /* 離線快取：App 畫面先存在手機裡，打開不用等網路。資料呼叫不快取。 */
-const CACHE = 'xrz-v2';
+const CACHE = 'xrz-v3';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'mock.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
